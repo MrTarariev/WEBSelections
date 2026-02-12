@@ -86,13 +86,11 @@ def admin():
 # --- API ---
 @app.route('/api/timer')
 def get_timer():
-    if not state["timer_running"]:
-        return {"rem": 0}
-    rem = int(state["timer_end"] - time.time())
-    if rem <= 0:
-        state["timer_running"] = False
-        return {"rem": 0}
-    return {"rem": rem}
+    return {
+        "end": state["timer_end"],  # Unix timestamp окончания
+        "now": time.time(),  # Текущее время сервера
+        "running": state["timer_running"]  # Флаг активности
+    }
 
 
 @app.route('/api/results')

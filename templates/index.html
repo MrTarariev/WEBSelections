@@ -16,7 +16,7 @@
     </div>
     {% endif %}
 
-    <button onclick="updateStats()" class="btn-circle" title="Обновить данные">🔄</button>
+    <button onclick="updateStats(); syncTimer();" class="btn-circle" title="Обновить всё">🔄</button>
 
     <div class="container">
         {% for id, res in results.items() %}
