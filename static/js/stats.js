@@ -3,6 +3,12 @@ function updateStats() {
         .then(r => r.json())
         .then(data => {
             for (let pid in data) {
+                // Обновляем наименования
+                let nameEl = document.getElementById(`name-${pid}`);
+                if (nameEl) {
+                    nameEl.innerText = data[pid].name;
+                }
+
                 // Обновляем средний балл
                 let scoreEl = document.getElementById(`avg-${pid}`);
                 if (scoreEl) {

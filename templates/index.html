@@ -21,7 +21,7 @@
     <div class="container">
         {% for id, res in results.items() %}
         <div class="card">
-            <h3>{{ res.name }}</h3>
+            <h3><span id="name-{{ id }}">{{ res.name }}</span></h3>
             <p style="font-size: 32px; margin: 10px 0;">⭐ <span id="avg-{{ id }}">{{ res.avg }}</span></p>
             <small style="color: #64748b;" id="count-{{ id }}">Голосов: {{ res.count }}</small>
         </div>
