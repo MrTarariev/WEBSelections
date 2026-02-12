@@ -73,36 +73,11 @@ def vote_page():
 # --- ЭНДПОИНТ АДМИНКА ---
 @app.route('/admin', methods=['GET', 'POST'])
 def admin():
-    if request.method == 'POST':
+    if request.method == 'POST' and 'login' in request.form:
         # Логин
-        if 'login' in request.form:
-            if request.form.get('password') == state["admin_password"]:
-                session['logged_in'] = True
-            return redirect(url_for('admin'))
-
-        if is_admin():
-            # Настройка названий
-            if 'update_names' in request.form:
-                # Получаем текущие ID прямо из базы
-                projects = repo.get_all_projects()
-                for p_id in projects.keys():
-                    new_name = request.form.get(f"name_{p_id}")
-                    # Описание можно тоже тянуть из формы, если добавишь поле
-                    repo.update_project(p_id, new_name, "")
-
-            # Запуск таймера
-            if 'start_timer' in request.form:
-                seconds = int(request.form.get('seconds', 300))
-                state["timer_end"] = time.time() + seconds
-                state["timer_running"] = True
-
-            # Сброс данных
-            if 'reset_all' in request.form:
-                repo.reset_votes()  # Очищает таблицы votes и voters
-                state["timer_running"] = False
-                state["timer_end"] = 0
-
-            return redirect(url_for('admin'))
+        if request.form.get('password') == state["admin_password"]:
+            session['logged_in'] = True
+        return redirect(url_for('admin'))
 
     return render_template('admin.html', logged_in=is_admin(),
                            projects=repo.get_all_projects(), base_url=state["base_url"])
@@ -152,6 +127,46 @@ def process_vote():
     else:
         return render_template('message.html', title="Ошибка", msg="Вы уже голосовали!", link_text="К результатам",
                                link_url="/")
+
+
+# --- API ДЛЯ УПРАВЛЕНИЯ (ТОЛЬКО ДЛЯ АДМИНА) ---
+# Запуск таймера
+@app.route('/api/admin/timer', methods=['POST'])
+def admin_timer():
+    if not is_admin(): return "Forbidden", 403
+
+    seconds = int(request.form.get('seconds', 300))
+    state["timer_end"] = time.time() + seconds
+    state["timer_running"] = True
+    return redirect(url_for('admin'))
+
+
+# Настройка названий
+@app.route('/api/admin/projects', methods=['POST'])
+def admin_projects():
+    if not is_admin(): return "Forbidden", 403
+
+    # Обновляем URL
+    state["base_url"] = request.form.get('base_url', state["base_url"])
+
+    # Обновляем проекты
+    projects = repo.get_all_projects()
+    for p_id in projects.keys():
+        new_name = request.form.get(f"name_{p_id}")
+        if new_name:
+            repo.update_project(p_id, new_name, "")
+
+    return redirect(url_for('admin'))
+
+
+@app.route('/api/admin/reset', methods=['POST'])
+def admin_reset():
+    if not is_admin(): return "Forbidden", 403
+
+    repo.reset_votes()  # Очищает таблицы votes и voters
+    state["timer_running"] = False
+    state["timer_end"] = 0
+    return redirect(url_for('admin'))
 
 
 @app.errorhandler(404)

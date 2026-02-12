@@ -19,7 +19,7 @@
 
     <div class="section">
         <h3>1. Настройки системы</h3>
-        <form method="post">
+        <form action="/api/admin/projects" method="post">
             <label>URL сайта (для QR):</label>
             <input type="text" name="base_url" value="{{ base_url }}" placeholder="http://127.0.0.1:5000">
             <br>
@@ -32,7 +32,7 @@
 
     <div class="section">
         <h3>2. Таймер голосования</h3>
-        <form method="post">
+        <form action="/api/admin/timer" method="post">
             Секунд: <input type="number" name="seconds" value="300">
             <button type="submit" name="start_timer" style="background: #22c55e; color: white; border: none; padding: 10px;">ЗАПУСТИТЬ</button>
         </form>
@@ -40,7 +40,7 @@
 
     <div class="section">
         <h3>3. Опасная зона</h3>
-        <form method="post" onsubmit="return confirm('Вы уверены? Все голоса будут удалены!');">
+        <form action="/api/admin/reset" method="post" onsubmit="return confirm('Вы уверены? Все голоса будут удалены!');">
             <button type="submit" name="reset_all" class="btn-red">СБРОСИТЬ ВСЕ ДАННЫЕ</button>
         </form>
     </div>
