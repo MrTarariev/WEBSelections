@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Упс! Ошибка 404</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="card" style="margin: 50px auto; width: 80%; max-width: 500px;">
+        <h1>🤔 Куда это мы попали?</h1>
+        <p>Такой страницы не существует, но раз уж вы здесь...</p>
+        <hr>
+        {% if not voted %}
+            <p>Вы еще <b>не успели проголосовать</b>! Исправим это?</p>
+            <a href="/vote" class="btn">🚀 ПЕРЕЙТИ К ГОЛОСОВАНИЮ</a>
+        {% else %}
+            <p>Вы уже проголосовали. Хотите посмотреть <b>текущие результаты</b>?</p>
+            <a href="/" class="btn">📊 СМОТРЕТЬ ИТОГИ</a>
+        {% endif %}
+    </div>
+</body>
+</html>
