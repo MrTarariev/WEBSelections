@@ -35,7 +35,7 @@ def init_session():
         session['user_id'] = str(uuid.uuid4())
 
 
-# --- ЭНДПОИНТ 1: ГЛАВНАЯ (ИТОГИ) ---
+# --- ЭНДПОИНТ ГЛАВНАЯ (ИТОГИ) ---
 @app.route('/')
 def index():
     # Проверяем, голосовал ли уже этот пользователь
@@ -51,7 +51,64 @@ def index():
                            voted=voted)
 
 
-# --- ЭНДПОИНТ 2: API ---
+# --- ЭНДПОИНТ ГОЛОСОВАНИЕ ---
+@app.route('/vote', methods=['GET'])
+def vote_page():
+    # 1. Проверка времени (всегда первая)
+    rem = state["timer_end"] - time.time()
+    if not state["timer_running"] or rem <= 0:
+        return render_template('message.html', title="Закрыто", msg="Время вышло.",
+                               link_text="Просмотр результатов", link_url="/")
+
+    # 2. Проверка через БД (вместо куки)
+    if repo.has_voted(session['user_id']):
+        return render_template('message.html', title="Вы уже голосовали",
+                               msg="Ваш голос уже зафиксирован в системе!",
+                               link_text="Просмотр результатов", link_url="/")
+
+    projects = repo.get_all_projects()
+    return render_template('vote.html', projects=projects)
+
+
+# --- ЭНДПОИНТ АДМИНКА ---
+@app.route('/admin', methods=['GET', 'POST'])
+def admin():
+    if request.method == 'POST':
+        # Логин
+        if 'login' in request.form:
+            if request.form.get('password') == state["admin_password"]:
+                session['logged_in'] = True
+            return redirect(url_for('admin'))
+
+        if is_admin():
+            # Настройка названий
+            if 'update_names' in request.form:
+                # Получаем текущие ID прямо из базы
+                projects = repo.get_all_projects()
+                for p_id in projects.keys():
+                    new_name = request.form.get(f"name_{p_id}")
+                    # Описание можно тоже тянуть из формы, если добавишь поле
+                    repo.update_project(p_id, new_name, "")
+
+            # Запуск таймера
+            if 'start_timer' in request.form:
+                seconds = int(request.form.get('seconds', 300))
+                state["timer_end"] = time.time() + seconds
+                state["timer_running"] = True
+
+            # Сброс данных
+            if 'reset_all' in request.form:
+                repo.reset_votes()  # Очищает таблицы votes и voters
+                state["timer_running"] = False
+                state["timer_end"] = 0
+
+            return redirect(url_for('admin'))
+
+    return render_template('admin.html', logged_in=is_admin(),
+                           projects=repo.get_all_projects(), base_url=state["base_url"])
+
+
+# --- API ---
 @app.route('/api/timer')
 def get_timer():
     if not state["timer_running"]:
@@ -97,67 +154,10 @@ def process_vote():
                                link_url="/")
 
 
-# --- ЭНДПОИНТ 3: ГОЛОСОВАНИЕ ---
-@app.route('/vote', methods=['GET'])
-def vote_page():
-    # 1. Проверка времени (всегда первая)
-    rem = state["timer_end"] - time.time()
-    if not state["timer_running"] or rem <= 0:
-        return render_template('message.html', title="Закрыто", msg="Время вышло.",
-                               link_text="Просмотр результатов", link_url="/")
-
-    # 2. Проверка через БД (вместо куки)
-    if repo.has_voted(session['user_id']):
-        return render_template('message.html', title="Вы уже голосовали",
-                               msg="Ваш голос уже зафиксирован в системе!",
-                               link_text="Просмотр результатов", link_url="/")
-
-    projects = repo.get_all_projects()
-    return render_template('vote.html', projects=projects)
-
-
-# --- ЭНДПОИНТ 4: АДМИНКА ---
-@app.route('/admin', methods=['GET', 'POST'])
-def admin():
-    if request.method == 'POST':
-        # Логин
-        if 'login' in request.form:
-            if request.form.get('password') == state["admin_password"]:
-                session['logged_in'] = True
-            return redirect(url_for('admin'))
-
-        if is_admin():
-            # Настройка названий
-            if 'update_names' in request.form:
-                # Получаем текущие ID прямо из базы
-                projects = repo.get_all_projects()
-                for p_id in projects.keys():
-                    new_name = request.form.get(f"name_{p_id}")
-                    # Описание можно тоже тянуть из формы, если добавишь поле
-                    repo.update_project(p_id, new_name, "")
-
-            # Запуск таймера
-            if 'start_timer' in request.form:
-                seconds = int(request.form.get('seconds', 300))
-                state["timer_end"] = time.time() + seconds
-                state["timer_running"] = True
-
-            # Сброс данных
-            if 'reset_all' in request.form:
-                repo.reset_votes()  # Очищает таблицы votes и voters
-                state["timer_running"] = False
-                state["timer_end"] = 0
-
-            return redirect(url_for('admin'))
-
-    return render_template('admin.html', logged_in=is_admin(),
-                           projects=repo.get_all_projects(), base_url=state["base_url"])
-
-
 @app.errorhandler(404)
 def page_not_found(e):
     # Проверяем куку прямо здесь, чтобы знать, что советовать
-    voted = request.cookies.get('voted') == 'true'
+    voted = repo.has_voted(session.get('user_id'))
     return render_template('404.html', voted=voted), 404
 
 
