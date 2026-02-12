@@ -9,7 +9,7 @@
 <body>
     <h1>📊 Итоги голосования</h1>
 
-    {% if request.cookies.get('voted') != 'true' %}
+    {% if not voted %}
     <div style="background: #dbeafe; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
         <span>📢 Вы еще не оставили свой голос!</span>
         <a href="/vote" style="margin-left:15px; font-weight:bold; color:#1e40af;">Проголосовать сейчас →</a>

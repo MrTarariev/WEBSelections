@@ -23,8 +23,8 @@
             <label>URL сайта (для QR):</label>
             <input type="text" name="base_url" value="{{ base_url }}" placeholder="http://127.0.0.1:5000">
             <br>
-            {% for id, name in projects.items() %}
-            ID {{id}}: <input type="text" name="name_{{id}}" value="{{name}}"><br>
+            {% for id, data in projects.items() %}
+            ID {{id}}: <input type="text" name="name_{{id}}" value="{{data.name}}"><br>
             {% endfor %}
             <button type="submit" name="update_names">Сохранить всё</button>
         </form>
