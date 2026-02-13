@@ -1,22 +1,19 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>Упс! Ошибка 404</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-    <div class="card" style="margin: 50px auto; width: 80%; max-width: 500px;">
-        <h1>🤔 Куда это мы попали?</h1>
-        <p>Такой страницы не существует, но раз уж вы здесь...</p>
-        <hr>
-        {% if not voted %}
-            <p>Вы еще <b>не успели проголосовать</b>! Исправим это?</p>
-            <a href="/vote" class="btn">🚀 ПЕРЕЙТИ К ГОЛОСОВАНИЮ</a>
-        {% else %}
-            <p>Вы уже проголосовали. Хотите посмотреть <b>текущие результаты</b>?</p>
-            <a href="/" class="btn">📊 СМОТРЕТЬ ИТОГИ</a>
-        {% endif %}
+{% extends "base.html" %}
+{% block title %}Упс! Ошибка 404{% endblock %}
+
+{% block content %}
+    <div class="message-container">
+        <div class="message-card" style="border-top-color: var(--danger);">
+            <h1>🤔 Куда это мы попали?</h1>
+            <p>Такой страницы не существует...</p>
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+            {% if not voted %}
+                <p>Вы еще <b>не успели проголосовать</b>!</p>
+                <a href="/vote" class="btn-primary-link">🚀 К ГОЛОСОВАНИЮ</a>
+            {% else %}
+                <p>Вы уже проголосовали. Хотите посмотреть <b>текущие результаты</b>?</p>
+                <a href="/" class="btn-primary-link">📊 СМОТРЕТЬ ИТОГИ</a>
+            {% endif %}
+        </div>
     </div>
-</body>
-</html>
+{% endblock %}

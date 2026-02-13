@@ -1,23 +1,18 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WEBSelections - Голосование</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}WEBSelections - Голосование{% endblock %}
+{% block content %}
     <div class="vote-container">
         <h1>🗳️ Оцените проекты</h1>
         <p style="color: #64748b; margin-bottom: 30px;">Поставьте оценку от 1 до 5 каждому участнику</p>
 
-        <form method="post">
-            {% for id, name in projects.items() %}
+        <form action="/api/vote" method="post">
+            {% for id, data in projects.items() %}
             <div class="vote-card">
-                <h3>{{ name }}</h3>
+                <h3>{{ data.name }}</h3>
                 <div class="rating-group">
                     {% for i in range(1, 6) %}
-                    <input type="radio" id="p{{id}}-v{{i}}" name="p{{id}}" value="{{i}}" {% if i == 3 %}checked{% endif %}>
+                    <input type="radio" id="p{{id}}-v{{i}}"
+                           name="p{{id}}" value="{{i}}" {% if i == 3 %}checked{% endif %}>
                     <label for="p{{id}}-v{{i}}">{{i}}</label>
                     {% endfor %}
                 </div>
@@ -27,5 +22,4 @@
             <button type="submit" class="btn-submit">ОТПРАВИТЬ ГОЛОС</button>
         </form>
     </div>
-</body>
-</html>
+{% endblock %}

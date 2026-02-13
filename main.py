@@ -1,18 +1,26 @@
-from flask import Flask, render_template, request, redirect, url_for, session, make_response, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, \
+    make_response, jsonify
+from repository import VoteRepository
 import time
+import uuid
 
 app = Flask(__name__)
+repo = VoteRepository()
 app.secret_key = 'super_secret_key_for_belgorod_dev'  # Нужно для работы сессий
 
 # Глобальное состояние приложения (пока в памяти)
 state = {
-    "projects": {1: "Проект Альфа", 2: "Проект Бета", 3: "Проект Гамма"},
-    "votes": {1: [], 2: [], 3: []},
     "timer_end": 0,
     "timer_running": False,
     "admin_password": "admin123",
-    "base_url": "http://127.0.0.1:5000"  # Значение по умолчанию
+    "base_url": "http://127.0.0.1:5000"
 }
+
+# Инициализация проектов (только если база пуста)
+if not repo.get_all_projects():
+    repo.update_project(1, "Проект Альфа", "Описание первого проекта")
+    repo.update_project(2, "Проект Бета", "Описание второго проекта")
+    repo.update_project(3, "Проект Гамма", "Описание третьего проекта")
 
 
 # --- Вспомогательные функции ---
@@ -20,123 +28,149 @@ def is_admin():
     return session.get('logged_in') == True
 
 
-# --- ЭНДПОИНТ 1: ГЛАВНАЯ (ИТОГИ) ---
+@app.before_request
+def init_session():
+    # Наш единственный "паспорт" в куках
+    if 'user_id' not in session:
+        session['user_id'] = str(uuid.uuid4())
+
+
+# --- ЭНДПОИНТ ГЛАВНАЯ (ИТОГИ) ---
 @app.route('/')
 def index():
-    results = {}
-    for id, scores in state["votes"].items():
-        avg = round(sum(scores) / len(scores), 2) if scores else 0
-        results[id] = {"name": state["projects"][id], "avg": avg, "count": len(scores)}
+    # Проверяем, голосовал ли уже этот пользователь
+    voted = repo.has_voted(session.get('user_id'))
 
-    return render_template('index.html', results=results, base_url=state["base_url"])
+    # Считаем результаты
+    results = repo.get_results()
+
+    # Передаем 'voted' в шаблон
+    return render_template('index.html',
+                           results=results,
+                           base_url=state["base_url"],
+                           voted=voted)
 
 
-# --- ЭНДПОИНТ 2: API ТАЙМЕРА (Для JS) ---
+# --- ЭНДПОИНТ ГОЛОСОВАНИЕ ---
+@app.route('/vote', methods=['GET'])
+def vote_page():
+    # 1. Проверка времени (всегда первая)
+    rem = state["timer_end"] - time.time()
+    if not state["timer_running"] or rem <= 0:
+        return render_template('message.html', title="Закрыто", msg="Время вышло.",
+                               link_text="Просмотр результатов", link_url="/")
+
+    # 2. Проверка через БД (вместо куки)
+    if repo.has_voted(session['user_id']):
+        return render_template('message.html', title="Вы уже голосовали",
+                               msg="Ваш голос уже зафиксирован в системе!",
+                               link_text="Просмотр результатов", link_url="/")
+
+    projects = repo.get_all_projects()
+    return render_template('vote.html', projects=projects)
+
+
+# --- ЭНДПОИНТ АДМИНКА ---
+@app.route('/admin', methods=['GET', 'POST'])
+def admin():
+    if request.method == 'POST' and 'login' in request.form:
+        # Логин
+        if request.form.get('password') == state["admin_password"]:
+            session['logged_in'] = True
+        return redirect(url_for('admin'))
+
+    return render_template('admin.html', logged_in=is_admin(),
+                           projects=repo.get_all_projects(), base_url=state["base_url"])
+
+
+# --- API ---
 @app.route('/api/timer')
 def get_timer():
-    if not state["timer_running"]:
-        return {"rem": 0}
-    rem = int(state["timer_end"] - time.time())
-    if rem <= 0:
-        state["timer_running"] = False
-        return {"rem": 0}
-    return {"rem": rem}
+    return {
+        "end": state["timer_end"],  # Unix timestamp окончания
+        "now": time.time(),  # Текущее время сервера
+        "running": state["timer_running"]  # Флаг активности
+    }
 
 
 @app.route('/api/results')
 def get_results():
-    results = {}
-    for pid, scores in state["votes"].items():
-        avg = round(sum(scores) / len(scores), 1) if scores else 0
-        results[pid] = {
-            "avg": avg,
-            "count": len(scores)
-        }
-    return jsonify(results)
+    # Просто отдаем то, что посчитала БД
+    return jsonify(repo.get_results())
 
 
-# --- ЭНДПОИНТ 3: ГОЛОСОВАНИЕ ---
-@app.route('/vote', methods=['GET', 'POST'])
-def vote():
-    # 1. Проверка времени
-    rem = state["timer_end"] - time.time()
-    if not state["timer_running"] or rem <= 0:
-        return render_template('message.html',
-                               title="Голосование закрыто",
-                               msg="Увы, время вышло или еще не началось.",
-                               link_text="На главную", link_url="/")
+@app.route('/api/vote', methods=['POST'])
+def process_vote():
+    # Повторная проверка времени (на случай, если юзер открыл форму и ждал час)
+    if not state["timer_running"] or (state["timer_end"] - time.time() <= 0):
+        return jsonify({"status": "error", "msg": "Время истекло"}), 403
 
-    # 2. Проверка куки
-    if request.cookies.get('voted') == 'true':
-        return render_template('message.html',
-                               title="Вы уже в деле!",
-                               msg="Ваш голос уже был учтен ранее. Спасибо за участие!",
-                               link_text="Посмотреть результаты", link_url="/")
+    # Используем только user_id. БД сама разберется через UNIQUE
+    voter_key = session['user_id']
 
-    if request.method == 'POST':
-        for id in state["projects"].keys():
-            score = request.form.get(f'p{id}')
-            if score: state["votes"][id].append(int(score))
+    projects = repo.get_all_projects()
+    votes_to_add = []
 
-        resp = make_response(render_template('message.html',
-                                             title="Успех!",
-                                             msg="Ваш голос успешно зафиксирован.",
-                                             link_text="К результатам", link_url="/"))
-        # Находим, сколько секунд осталось до конца таймера
-        time_left = int(state["timer_end"] - time.time())
+    for p_id in projects.keys():
+        score = request.form.get(f"p{p_id}")
+        if score:
+            votes_to_add.append((p_id, int(score)))
 
-        # Если время почему-то отрицательное (хотя проверка выше есть),
-        # ставим хотя бы 1 секунду, чтобы кука создалась
-        cookie_life = max(time_left + 20, 1)
+    # Пишем в БД
+    success = repo.add_vote(voter_key, votes_to_add)
 
-        resp.set_cookie('voted', 'true', max_age=cookie_life)
-        return resp
-
-    return render_template('vote.html', projects=state["projects"])
+    if success:
+        return render_template('message.html', title="Успех!", msg="Голос принят!", link_text="Результаты",
+                               link_url="/")
+    else:
+        return render_template('message.html', title="Ошибка", msg="Вы уже голосовали!", link_text="К результатам",
+                               link_url="/")
 
 
-# --- ЭНДПОИНТ 4: АДМИНКА ---
-@app.route('/admin', methods=['GET', 'POST'])
-def admin():
-    if request.method == 'POST':
-        # Логин
-        if 'login' in request.form:
-            if request.form.get('password') == state["admin_password"]:
-                session['logged_in'] = True
-            return redirect(url_for('admin'))
+# --- API ДЛЯ УПРАВЛЕНИЯ (ТОЛЬКО ДЛЯ АДМИНА) ---
+# Запуск таймера
+@app.route('/api/admin/timer', methods=['POST'])
+def admin_timer():
+    if not is_admin(): return "Forbidden", 403
 
-        if is_admin():
-            # Настройка названий
-            if 'update_names' in request.form:
-                for id in state["projects"].keys():
-                    state["projects"][id] = request.form.get(f'name_{id}')
-                # Добавляем сохранение URL
-                state["base_url"] = request.form.get('base_url', state["base_url"])
+    seconds = int(request.form.get('seconds', 300))
+    state["timer_end"] = time.time() + seconds
+    state["timer_running"] = True
+    return redirect(url_for('admin'))
 
-            # Запуск таймера
-            if 'start_timer' in request.form:
-                seconds = int(request.form.get('seconds', 300))
-                state["timer_end"] = time.time() + seconds
-                state["timer_running"] = True
 
-            # Сброс данных
-            if 'reset_all' in request.form:
-                for id in state["votes"]: state["votes"][id] = []
-                state["timer_running"] = False
-                state["timer_end"] = 0
+# Настройка названий
+@app.route('/api/admin/projects', methods=['POST'])
+def admin_projects():
+    if not is_admin(): return "Forbidden", 403
 
-            return redirect(url_for('admin'))
+    # Обновляем URL
+    state["base_url"] = request.form.get('base_url', state["base_url"])
 
-    if not is_admin():
-        return render_template('admin.html', logged_in=False)
+    # Обновляем проекты
+    projects = repo.get_all_projects()
+    for p_id in projects.keys():
+        new_name = request.form.get(f"name_{p_id}")
+        if new_name:
+            repo.update_project(p_id, new_name, "")
 
-    return render_template('admin.html', logged_in=True, projects=state["projects"], base_url=state["base_url"])
+    return redirect(url_for('admin'))
+
+
+@app.route('/api/admin/reset', methods=['POST'])
+def admin_reset():
+    if not is_admin(): return "Forbidden", 403
+
+    repo.reset_votes()  # Очищает таблицы votes и voters
+    state["timer_running"] = False
+    state["timer_end"] = 0
+    return redirect(url_for('admin'))
 
 
 @app.errorhandler(404)
 def page_not_found(e):
     # Проверяем куку прямо здесь, чтобы знать, что советовать
-    voted = request.cookies.get('voted') == 'true'
+    voted = repo.has_voted(session.get('user_id'))
     return render_template('404.html', voted=voted), 404
 
 
