@@ -19,10 +19,11 @@ body {
 }
 
 .card {
-    background: var(--card-bg);
+   background: var(--card-bg);
     border-radius: 15px;
     padding: 20px;
-    width: 220px;
+    width: 90%; /* Берем почти всю ширину на мобилках */
+    max-width: 250px; /* Но не растем бесконечно */
     box-shadow: 0 4px 6px rgba(0,0,0,0.1);
     border-top: 5px solid var(--primary);
     transition: transform 0.2s;
@@ -221,4 +222,34 @@ input, select {
     transform: translateY(-2px);
     opacity: 0.9;
     color: white; /* Чтобы текст не менял цвет при наведении */
+}
+
+.footer {
+    padding: 10px 0;
+    text-align: center;
+    border-top: 1px solid #e2e8f0; /* Легкая линия сверху */
+    color: #64748b; /* Спокойный серый цвет */
+    font-size: 0.85rem;
+}
+
+.footer-content {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+}
+
+.github-link {
+    color: #3b82f6;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.github-link:hover {
+    color: #1d4ed8;
+    text-decoration: underline;
+}
+
+.separator {
+    color: #cbd5e1;
 }

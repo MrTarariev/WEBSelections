@@ -1,12 +1,6 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WEBSelections - Итоги</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}WEBSelections - Итоги{% endblock %}
+{% block content %}
     <h1>📊 Итоги голосования</h1>
 
     {% if not voted %}
@@ -36,10 +30,10 @@
         <div id="qrcode" data-url="{{ base_url }}" style="display: inline-block; padding: 10px; background: white; border: 2px solid #ccc;"></div>
         <p style="font-size: 12px; color: #64748b;">Сканируй, чтобы проголосовать</p>
     </div>
-
+{% endblock %}
+{% block scripts %}
     <script src="{{ url_for('static', filename='js/qrcode.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/qr_init.js') }}"></script>
     <script src="{{ url_for('static', filename='js/timer.js') }}"></script>
     <script src="{{ url_for('static', filename='js/stats.js') }}"></script>
-</body>
-</html>
+{% endblock %}

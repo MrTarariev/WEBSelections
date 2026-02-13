@@ -1,12 +1,6 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WEBSelections - Голосование</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}WEBSelections - Голосование{% endblock %}
+{% block content %}
     <div class="vote-container">
         <h1>🗳️ Оцените проекты</h1>
         <p style="color: #64748b; margin-bottom: 30px;">Поставьте оценку от 1 до 5 каждому участнику</p>
@@ -28,5 +22,4 @@
             <button type="submit" class="btn-submit">ОТПРАВИТЬ ГОЛОС</button>
         </form>
     </div>
-</body>
-</html>
+{% endblock %}

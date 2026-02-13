@@ -1,11 +1,6 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>Админ-панель</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}Админ-панель{% endblock %}
+{% block content %}
     <h1>⚙️ Управление системой</h1>
 
     {% if not logged_in %}
@@ -47,5 +42,4 @@
 
     <a href="/">⬅ На главную</a>
     {% endif %}
-</body>
-</html>
+{% endblock %}
